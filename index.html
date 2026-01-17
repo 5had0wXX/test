@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Untouch CT P3 Finder</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
+  />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0f14;
+      --panel: #111822;
+      --panel-alt: #0f141d;
+      --border: #1e2733;
+      --accent: #33ffb1;
+      --accent-dim: #1a3a32;
+      --text: #e6edf3;
+      --muted: #9aa7b2;
+      --danger: #ff6b6b;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      height: 100vh;
+    }
+
+    .sidebar {
+      background: linear-gradient(180deg, #0d141d 0%, #0b1016 100%);
+      border-right: 1px solid var(--border);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .brand h1 {
+      font-size: 20px;
+      letter-spacing: 1.2px;
+      margin: 0;
+    }
+
+    .brand span {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .controls {
+      display: grid;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .controls label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .controls input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+    }
+
+    .btn {
+      background: var(--accent);
+      color: #02120d;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .btn.secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status {
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .results {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .results-list {
+      overflow-y: auto;
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel);
+    }
+
+    .result-item {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .result-item:hover {
+      background: rgba(51, 255, 177, 0.08);
+    }
+
+    .result-item h3 {
+      margin: 0 0 6px;
+      font-size: 14px;
+    }
+
+    .result-meta {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    #map {
+      height: 100vh;
+      width: 100%;
+    }
+
+    .drawer {
+      position: absolute;
+      top: 24px;
+      right: 24px;
+      width: 360px;
+      max-height: calc(100vh - 48px);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      overflow-y: auto;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.4);
+      display: none;
+    }
+
+    .drawer.active {
+      display: block;
+    }
+
+    .drawer h2 {
+      margin-top: 0;
+      font-size: 16px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      border-radius: 999px;
+      padding: 4px 10px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    .signal {
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .signal a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .warning {
+      color: var(--danger);
+      font-size: 12px;
+    }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px 12px;
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+
+    .score-grid span {
+      color: var(--muted);
+    }
+
+    .empty {
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <span>Connecticut P3 Candidate Finder</span>
+        <h1>UNT0UCH // Ops Map</h1>
+      </div>
+
+      <div class="controls">
+        <div>
+          <label>Search center (lat, lon)</label>
+          <input id="lat" type="number" step="0.0001" value="41.7637" />
+          <input id="lon" type="number" step="0.0001" value="-72.6851" />
+        </div>
+        <div>
+          <label>Radius (miles)</label>
+          <input id="radius" type="number" value="25" />
+        </div>
+        <div>
+          <label>Minimum acres</label>
+          <input id="minAcres" type="number" value="10" />
+        </div>
+        <div>
+          <label>Minimum building sqft</label>
+          <input id="minSqft" type="number" value="50000" />
+        </div>
+        <div>
+          <label>Minimum score</label>
+          <input id="minScore" type="number" value="10" />
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="searchBtn">Search</button>
+          <button class="btn secondary" id="refreshBtn">Scan / Refresh</button>
+          <button class="btn secondary" id="exportBtn">Download CSV</button>
+        </div>
+      </div>
+
+      <div class="status" id="statusPanel">Status: idle</div>
+
+      <section class="results">
+        <div class="results-header">
+          <strong>Results</strong>
+          <span id="resultCount" class="tag">0 leads</span>
+        </div>
+        <div class="results-list" id="resultsList">
+          <div class="empty">Run a search to see candidates.</div>
+        </div>
+      </section>
+    </aside>
+    <main>
+      <div id="map"></div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="drawer"></aside>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script>
+    const map = L.map('map', { zoomControl: false }).setView([41.7637, -72.6851], 9);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap & CartoDB'
+    }).addTo(map);
+
+    const markers = L.markerClusterGroup();
+    map.addLayer(markers);
+
+    const resultsList = document.getElementById('resultsList');
+    const drawer = document.getElementById('drawer');
+    const statusPanel = document.getElementById('statusPanel');
+    const resultCount = document.getElementById('resultCount');
+
+    async function fetchStatus() {
+      const response = await fetch('/api/status');
+      const data = await response.json();
+      statusPanel.textContent = `Status: ${data.state} | Last refresh: ${data.last_refresh || 'never'} | Candidates: ${data.candidate_count}`;
+      if (data.error) {
+        statusPanel.innerHTML += ` <span class="warning">${data.error}</span>`;
+      }
+    }
+
+    async function runSearch() {
+      const params = new URLSearchParams({
+        lat: document.getElementById('lat').value,
+        lon: document.getElementById('lon').value,
+        radius_miles: document.getElementById('radius').value,
+        min_acres: document.getElementById('minAcres').value,
+        min_bldg_sqft: document.getElementById('minSqft').value,
+        min_score: document.getElementById('minScore').value
+      });
+      const response = await fetch(`/api/search?${params.toString()}`);
+      const data = await response.json();
+      renderResults(data.results || []);
+    }
+
+    function renderResults(results) {
+      markers.clearLayers();
+      resultsList.innerHTML = '';
+      resultCount.textContent = `${results.length} leads`;
+
+      if (!results.length) {
+        resultsList.innerHTML = '<div class="empty">No results in range. Try adjusting filters.</div>';
+        return;
+      }
+
+      results.forEach(result => {
+        const item = document.createElement('div');
+        item.className = 'result-item';
+        item.innerHTML = `
+          <h3>${result.name || result.address || 'Unnamed site'}</h3>
+          <div class="result-meta">
+            <span>${result.town || 'Unknown town'}</span>
+            <span>${result.acres || 'N/A'} acres</span>
+            <span>${result.bldg_sqft || 'N/A'} sqft</span>
+            <span>Score: ${Math.round(result.score_total)}</span>
+          </div>
+        `;
+        item.addEventListener('click', () => loadCandidate(result.id));
+        resultsList.appendChild(item);
+
+        const marker = L.marker([result.lat, result.lon]);
+        marker.bindPopup(`<strong>${result.name || 'Candidate'}</strong><br>${result.address || ''}`);
+        marker.on('click', () => loadCandidate(result.id));
+        markers.addLayer(marker);
+      });
+    }
+
+    async function loadCandidate(id) {
+      const response = await fetch(`/api/candidate/${id}`);
+      const data = await response.json();
+      const candidate = data.candidate;
+      const score = data.score;
+      const signals = data.signals || [];
+
+      drawer.classList.add('active');
+      drawer.innerHTML = `
+        <div class="tag">Score ${Math.round(score?.score_total || 0)}</div>
+        <h2>${candidate.name || candidate.address}</h2>
+        <p>${candidate.address || ''}, ${candidate.town || ''}</p>
+        <div class="score-grid">
+          ${Object.entries(score?.score_breakdown || {}).map(([key, value]) => `
+            <span>${key}</span>
+            <strong>${value.points} pts (${value.count})</strong>
+          `).join('')}
+        </div>
+        <h3>Why this lead</h3>
+        ${signals.map(signal => `
+          <div class="signal">
+            <strong>${signal.signal_type}</strong>
+            <p>${signal.signal_value}</p>
+            ${signal.url ? `<a href="${signal.url}" target="_blank">Evidence</a>` : ''}
+          </div>
+        `).join('')}
+      `;
+    }
+
+    async function refreshData() {
+      const button = document.getElementById('refreshBtn');
+      button.disabled = true;
+      await fetch('/api/refresh', { method: 'POST' });
+      await fetchStatus();
+      button.disabled = false;
+    }
+
+    function exportCsv() {
+      const rows = Array.from(resultsList.querySelectorAll('.result-item'));
+      if (!rows.length) {
+        alert('Run a search before exporting.');
+        return;
+      }
+      const headers = ['Name', 'Town', 'Acres', 'Sqft', 'Score'];
+      const csvRows = [headers.join(',')];
+      rows.forEach(row => {
+        const title = row.querySelector('h3').textContent;
+        const meta = row.querySelectorAll('.result-meta span');
+        const values = [title];
+        meta.forEach(span => values.push(span.textContent));
+        csvRows.push(values.map(val => `"${val.replace(/"/g, '""')}"`).join(','));
+      });
+      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'untouch_results.csv';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('searchBtn').addEventListener('click', runSearch);
+    document.getElementById('refreshBtn').addEventListener('click', refreshData);
+    document.getElementById('exportBtn').addEventListener('click', exportCsv);
+
+    fetchStatus();
+  </script>
+</body>
+</html>
